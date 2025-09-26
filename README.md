@@ -54,6 +54,7 @@ We use a mix of advanced AI tools:
 ---
 
 ## 📊 Visualization — County by County Dashboard  
+Check out our [visual Map Prototype](https://re-insure-ai.onrender.com/map.html).
 
 We built a **visual analytics dashboard** to make insights **intuitive and actionable**:  
 - 🗺️ **County-level heatmaps** → instantly see risk distribution  
@@ -109,9 +110,13 @@ Our chatbot acts as a **virtual reinsurance analyst**:
 
 ---
 
+
+
 ## 👥 Contributors  
 
 👩‍💻 **Team ReInsureAI**  
+Check out our [Presentation Pitch Deck](https://www.canva.com/design/DAGz_zY7cwY/7dYNvsWwVVGCOe3yDZZmUA/view?utm_content=DAGz_zY7cwY&utm_campaign=designshare&utm_medium=link2&utm_source=uniquelinks&utlId=hf43d9af89b#1).
+
 Hackathon Project – Kenya  
 
 ---
