@@ -1,0 +1,1586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kenya Counties Risk Assessment Map</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f8fafc;
+            padding: 20px;
+            line-height: 1.5;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.07);
+            overflow: hidden;
+        }
+
+        .header {
+            padding: 30px;
+            background: #4a5568;
+            color: white;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 400px;
+            min-height: 600px;
+        }
+
+        .map-section {
+            padding: 30px;
+            background: #fafbfc;
+            position: relative;
+        }
+
+        .sidebar {
+            padding: 30px;
+            background: white;
+            border-left: 1px solid #e2e8f0;
+            overflow-y: auto;
+            max-height: 80vh;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #64748b;
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 40px;
+            height: 40px;
+            border: 4px solid #e2e8f0;
+            border-radius: 50%;
+            border-top-color: #3b82f6;
+            animation: spin 1s ease-in-out infinite;
+            margin-bottom: 15px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .map-container {
+            width: 100%;
+            height: 600px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            background: #f8fafc;
+            position: relative;
+            overflow: hidden;
+        }
+
+        #kenyaMap {
+            width: 100%;
+            height: 100%;
+            transition: transform 0.2s;
+        }
+
+        .zoom-controls {
+            position: absolute;
+            left: 20px;
+            top: 20px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            padding: 4px;
+        }
+
+        .zoom-btn {
+            width: 36px;
+            height: 36px;
+            border: none;
+            background: white;
+            color: #4a5568;
+            font-size: 20px;
+            cursor: pointer;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .zoom-btn:hover {
+            background: #f1f5f9;
+            color: #3b82f6;
+        }
+
+        .zoom-level {
+            text-align: center;
+            font-size: 12px;
+            color: #4a5568;
+            padding: 4px 0;
+        }
+
+        .county-path {
+            fill: #e2e8f0;
+            stroke: #cbd5e1;
+            stroke-width: 1;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .county-path:hover {
+            fill: #bfdbfe;
+            stroke: #3b82f6;
+            stroke-width: 2;
+        }
+
+        .county-path.selected {
+            stroke-width: 2;
+            /* selected counties will get a blue fill; JS will also set inline styles to ensure override */
+            fill: #3b82f6;
+        }
+
+        .county-label {
+            font-size: 10px;
+            fill: #374151;
+            pointer-events: none;
+            text-anchor: middle;
+            font-weight: 500;
+        }
+
+        .controls {
+            margin-bottom: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .search-box {
+            position: relative;
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: 12px 16px 12px 40px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .search-box input:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #94a3b8;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: #3b82f6;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #2563eb;
+        }
+
+        .btn-secondary {
+            background: #6b7280;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #4b5563;
+        }
+
+        .btn-success {
+            background: #10b981;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #059669;
+        }
+
+        .selected-count {
+            background: #dcfce7;
+            color: #166534;
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 16px;
+            margin-bottom: 20px;
+            text-align: center;
+            border: 2px solid #bbf7d0;
+        }
+
+        .counties-list {
+            max-height: 300px;
+            overflow-y: auto;
+            margin-bottom: 20px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+        }
+
+        .county-item {
+            padding: 12px;
+            border-bottom: 1px solid #e2e8f0;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: #fafbfc;
+        }
+
+        .county-item:last-child {
+            border-bottom: none;
+        }
+
+        .county-item:hover {
+            background: #f1f5f9;
+        }
+
+        .county-item.selected {
+            background: #eff6ff;
+            border-left: 4px solid;
+        }
+
+        .county-name {
+            font-weight: 600;
+            color: #1e293b;
+            margin-bottom: 4px;
+        }
+
+        .county-item.selected .county-name {
+            color: #1e40af;
+        }
+
+        .county-details {
+            font-size: 12px;
+            color: #64748b;
+            line-height: 1.4;
+        }
+
+        .risk-score {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: bold;
+            margin-top: 4px;
+            font-size: 11px;
+            color: white;
+        }
+
+        /* Risk Category Dropdown */
+        .risk-dropdown {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+
+        .risk-dropdown-title {
+            font-weight: 600;
+            margin-bottom: 10px;
+            color: #374151;
+            font-size: 16px;
+        }
+
+        .risk-select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            background-color: white;
+            font-size: 14px;
+            color: #1e293b;
+            cursor: pointer;
+            appearance: none;
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+            background-size: 16px;
+            transition: all 0.2s;
+        }
+
+        .risk-select:hover {
+            border-color: #94a3b8;
+        }
+
+        .risk-select:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .risk-select option {
+            padding: 12px;
+        }
+
+        /* Enhanced Selection Legend */
+        .selection-legend {
+            background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+            border: 2px solid #0ea5e9;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .selection-legend.empty {
+            background: #f8fafc;
+            border: 2px dashed #cbd5e1;
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            color: #64748b;
+        }
+
+        .legend-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 15px;
+        }
+
+        .legend-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .legend-icon {
+            font-size: 20px;
+        }
+
+        .legend-count {
+            background: #0ea5e9;
+            color: white;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .selected-counties-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 10px;
+            max-height: 300px;
+            overflow-y: auto;
+            padding: 2px;
+        }
+
+        .selected-county-card {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px;
+            transition: all 0.2s ease;
+            position: relative;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+
+        .selected-county-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            border-color: #3b82f6;
+        }
+
+        .selected-county-name {
+            font-weight: 600;
+            color: #1e293b;
+            font-size: 14px;
+            margin-bottom: 4px;
+            padding-right: 20px;
+        }
+
+        .selected-county-info {
+            font-size: 11px;
+            color: #64748b;
+            line-height: 1.3;
+        }
+
+        .remove-county-btn {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            background: #ef4444;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .remove-county-btn:hover {
+            background: #dc2626;
+            transform: scale(1.1);
+        }
+
+        .legend-actions {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .legend-actions .btn {
+            flex: 1;
+            min-width: 120px;
+            margin: 0;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 30px 20px;
+        }
+
+        .empty-icon {
+            font-size: 48px;
+            color: #cbd5e1;
+            margin-bottom: 15px;
+        }
+
+        .empty-text {
+            color: #64748b;
+            font-size: 16px;
+            margin-bottom: 10px;
+        }
+
+        .empty-subtext {
+            color: #94a3b8;
+            font-size: 14px;
+        }
+
+        .map-legend {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            font-size: 12px;
+            z-index: 10;
+            width: 180px;
+        }
+
+        .map-legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .map-legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 3px;
+            margin-right: 8px;
+        }
+
+        /* Risk Category Dropdown in Map */
+        .risk-dropdown-map {
+            position: absolute;
+            top: 140px;  /* Positioned below the legend */
+            right: 20px;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            font-size: 12px;
+            z-index: 10;
+            width: 180px;
+        }
+
+        .risk-dropdown-map .risk-select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            font-size: 12px;
+            background-position: right 8px center;
+            background-size: 12px;
+        }
+
+        .tooltip {
+            position: absolute;
+            background: #1f2937;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            pointer-events: none;
+            z-index: 1000;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            display: none;
+            max-width: 200px;
+        }
+
+        .error {
+            background: #fee2e2;
+            border: 2px solid #fecaca;
+            color: #991b1b;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px;
+        }
+
+        .stats-panel {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stats-title {
+            font-weight: 600;
+            margin-bottom: 10px;
+            color: #374151;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .stat-item {
+            text-align: center;
+            padding: 8px;
+            background: white;
+            border-radius: 6px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .stat-value {
+            font-weight: 700;
+            font-size: 18px;
+            color: #3b82f6;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #64748b;
+        }
+
+        @media (max-width: 1024px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+
+            .sidebar {
+                border-left: none;
+                border-top: 1px solid #e2e8f0;
+                max-height: none;
+            }
+
+            .map-container {
+                height: 400px;
+            }
+
+            .selected-counties-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🗺️ Kenya Counties Risk Assessment Map</h1>
+            <p>Select a risk category and click on counties to view risk scores</p>
+        </div>
+
+        <div id="loading" class="loading">
+            <div class="loading-spinner"></div>
+            <p>Loading counties data and map...</p>
+        </div>
+
+        <div id="error" class="error" style="display: none;"></div>
+
+        <div id="mainContent" class="main-content" style="display: none;">
+            <div class="map-section">
+                <div class="map-container">
+                    <div class="zoom-controls">
+                        <button class="zoom-btn" onclick="zoomIn()" title="Zoom In">+</button>
+                        <div class="zoom-level" id="zoomLevel">100%</div>
+                        <button class="zoom-btn" onclick="zoomOut()" title="Zoom Out">−</button>
+                        <button class="zoom-btn" onclick="resetZoom()" title="Reset Zoom">↺</button>
+                    </div>
+                    <svg id="kenyaMap" viewBox="0 0 800 600">
+                        <!-- Map will be rendered here -->
+                    </svg>
+                    <div class="map-legend">
+                        <div class="map-legend-item">
+                            <div class="map-legend-color" style="background: #e2e8f0;"></div>
+                            <span>Available County</span>
+                        </div>
+                        <div class="map-legend-item">
+                            <div class="map-legend-color" style="background: #3b82f6;"></div>
+                            <span>Selected County</span>
+                        </div>
+                        <div class="map-legend-item">
+                            <div class="map-legend-color" style="background: #bfdbfe;"></div>
+                            <span>Hovered County</span>
+                        </div>
+                    </div>
+                    <div class="risk-dropdown-map">
+                        <select id="riskSelect" class="risk-select" onchange="selectRiskCategory(this.value)">
+                            <option value="">Select Risk Category</option>
+                            <!-- Risk categories will be populated by JavaScript -->
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sidebar">
+                <!-- Enhanced Selection Legend -->
+                <div id="selectionLegend" class="selection-legend empty">
+                    <div class="empty-state">
+                        <div class="empty-icon">📍</div>
+                        <div class="empty-text">No counties selected</div>
+                        <div class="empty-subtext">Select a risk category and click on counties</div>
+                    </div>
+                </div>
+
+                <div class="stats-panel">
+                    <div class="stats-title">Risk Assessment</div>
+                    <div class="stats-grid">
+                        <div class="stat-item">
+                            <div class="stat-value" id="selectedCount">0</div>
+                            <div class="stat-label">Selected</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="averageRisk">0.0</div>
+                            <div class="stat-label">Avg Risk</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="highestRisk">0</div>
+                            <div class="stat-label">Highest Risk</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="lowestRisk">0</div>
+                            <div class="stat-label">Lowest Risk</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="controls">
+                    <div class="search-box">
+                        <span class="search-icon">🔍</span>
+                        <input type="text" id="searchInput" placeholder="Search counties...">
+                    </div>
+                    <div class="btn-group">
+                        <button class="btn btn-primary" onclick="selectAll()">Select All</button>
+                        <button class="btn btn-secondary" onclick="clearAll()">Clear All</button>
+                        <button class="btn btn-success" onclick="selectRandom()">Random 5</button>
+                    </div>
+                </div>
+
+                <div class="counties-list" id="countiesList">
+                    <!-- Counties will be listed here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="tooltip" id="tooltip"></div>
+
+    <script>
+        // Application state
+        const state = {
+            counties: [],
+            selectedCounties: [],
+            filteredCounties: [],
+            geoData: null,
+            searchTerm: '',
+            currentRiskCategory: null,
+            riskCategories: [
+                { id: 1, name: "Transport Risk", color: "#ef4444" },
+                { id: 2, name: "Aviation", color: "#f59e0b" },
+                { id: 3, name: "Mortgage Default", color: "#10b981" },
+                { id: 4, name: "Employer Liability", color: "#3b82f6" },
+                { id: 5, name: "Surety & Bonds", color: "#8b5cf6" }
+            ]
+        };
+
+        // Map zoom state
+        const mapState = {
+            zoom: 1,
+            minZoom: 0.5,
+            maxZoom: 4,
+            zoomStep: 0.2
+        };
+
+        // Initialize the application
+        async function init() {
+            try {
+                await loadCountiesFromJSON();
+                setupEventListeners();
+                renderRiskCategories();
+                setupMapZoom();
+            } catch (error) {
+                console.error('Initialization error:', error);
+            }
+        }
+
+        // Set up map zoom functionality
+        function setupMapZoom() {
+            const mapContainer = document.querySelector('.map-container');
+            const map = document.getElementById('kenyaMap');
+
+            // Add mouse wheel zoom
+            mapContainer.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const delta = e.deltaY;
+                if (delta < 0) {
+                    zoomIn();
+                } else {
+                    zoomOut();
+                }
+            });
+
+            // Update initial zoom display
+            updateZoomDisplay();
+        }
+
+        // Zoom in function
+        function zoomIn() {
+            if (mapState.zoom < mapState.maxZoom) {
+                mapState.zoom += mapState.zoomStep;
+                updateZoom();
+            }
+        }
+
+        // Zoom out function
+        function zoomOut() {
+            if (mapState.zoom > mapState.minZoom) {
+                mapState.zoom -= mapState.zoomStep;
+                updateZoom();
+            }
+        }
+
+        // Reset zoom function
+        function resetZoom() {
+            mapState.zoom = 1;
+            updateZoom();
+        }
+
+        // Update zoom transform and display
+        function updateZoom() {
+            const map = document.getElementById('kenyaMap');
+            map.style.transform = `scale(${mapState.zoom})`;
+            updateZoomDisplay();
+        }
+
+        // Update zoom level display
+        function updateZoomDisplay() {
+            const zoomLevelElement = document.getElementById('zoomLevel');
+            zoomLevelElement.textContent = `${Math.round(mapState.zoom * 100)}%`;
+        }
+
+        // Load counties data from JSON file
+        async function loadCountiesFromJSON() {
+            try {
+                // Try to load the actual JSON file
+                const response = await fetch("ke.json");
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+                // Log the data for debugging
+                console.log("Kenya Counties Data:", data);
+                state.geoData = data;
+                state.counties = processJSONData(data);
+                
+                // Add risk scores with bias for major counties
+                const majorCounties = ['Nairobi', 'Kisumu', 'Nakuru', 'Kiambu', 'Mombasa', 'Uasin Gishu'];
+                
+                state.counties.forEach(county => {
+                    county.riskScores = {};
+                    state.riskCategories.forEach(category => {
+                        if (majorCounties.includes(county.name)) {
+                            // For major counties: Random score between 7 and 10
+                            county.riskScores[category.id] = Math.floor(Math.random() * 4) + 7;
+                        } else {
+                            // For other counties: Random score between 1 and 10
+                            county.riskScores[category.id] = Math.floor(Math.random() * 10) + 1;
+                        }
+                    });
+                });
+                
+                state.filteredCounties = [...state.counties];
+
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('mainContent').style.display = 'block';
+
+                renderMapFromGeoData();
+                renderCountiesList();
+                updateDisplay();
+
+            } catch (error) {
+                console.error('Error loading JSON:', error);
+                document.getElementById('loading').style.display = 'none';
+                
+                const errorDiv = document.getElementById('error');
+                errorDiv.innerHTML = `
+                    <strong>Error loading ke.json:</strong> ${error.message}<br><br>
+                    <strong>Make sure:</strong><br>
+                    • The file "ke.json" is in the same directory as this HTML file<br>
+                    • You're running this from a web server (not file:// protocol)<br><br>
+                    <em>Loading with sample county data instead...</em>
+                `;
+                errorDiv.style.display = 'block';
+
+                // Load with sample data
+                loadSampleData();
+            }
+        }
+
+        // Load sample data if JSON file is not available
+        function loadSampleData() {
+            // Enhanced sample counties
+            state.counties = [
+                {id: 1, name: "Mombasa", capital: "Mombasa", region: "Coast", population: 1208333},
+                {id: 2, name: "Kwale", capital: "Kwale", region: "Coast", population: 866820},
+                {id: 3, name: "Kilifi", capital: "Kilifi", region: "Coast", population: 1453787},
+                {id: 4, name: "Nairobi", capital: "Nairobi", region: "Nairobi", population: 4397073},
+                {id: 5, name: "Nakuru", capital: "Nakuru", region: "Rift Valley", population: 2162202},
+                {id: 6, name: "Kiambu", capital: "Kiambu", region: "Central", population: 2417735},
+                {id: 7, name: "Machakos", capital: "Machakos", region: "Eastern", population: 1421932},
+                {id: 8, name: "Kisumu", capital: "Kisumu", region: "Nyanza", population: 1155574},
+                {id: 9, name: "Uasin Gishu", capital: "Eldoret", region: "Rift Valley", population: 1163186},
+                {id: 10, name: "Meru", capital: "Meru", region: "Eastern", population: 1545714}
+            ];
+            
+            // Add risk scores with bias for major counties
+            const majorCounties = ['Nairobi', 'Kisumu', 'Nakuru', 'Kiambu', 'Mombasa', 'Uasin Gishu'];
+            
+            state.counties.forEach(county => {
+                county.riskScores = {};
+                state.riskCategories.forEach(category => {
+                    if (majorCounties.includes(county.name)) {
+                        // For major counties: Random score between 7 and 10
+                        county.riskScores[category.id] = Math.floor(Math.random() * 4) + 7;
+                    } else {
+                        // For other counties: Random score between 1 and 10
+                        county.riskScores[category.id] = Math.floor(Math.random() * 10) + 1;
+                    }
+                });
+            });
+            
+            state.filteredCounties = [...state.counties];
+            
+            document.getElementById('mainContent').style.display = 'block';
+            renderSimpleMap();
+            renderCountiesList();
+            updateDisplay();
+        }
+
+        // Process JSON data into a standardized format
+        function processJSONData(data) {
+            let processedCounties = [];
+
+            if (Array.isArray(data)) {
+                processedCounties = data;
+            } else if (data.features && Array.isArray(data.features)) {
+                // GeoJSON format - most likely for geographic data
+                processedCounties = data.features.map((feature, index) => ({
+                    id: feature.id || feature.properties?.id || index,
+                    geometry: feature.geometry,
+                    ...feature.properties
+                }));
+            } else if (data.counties && Array.isArray(data.counties)) {
+                processedCounties = data.counties;
+            } else if (typeof data === 'object') {
+                processedCounties = Object.entries(data).map(([key, value], index) => ({
+                    id: index,
+                    code: key,
+                    name: typeof value === 'string' ? value : (value.name || value.county || key),
+                    ...value
+                }));
+            }
+
+            return processedCounties.map((county, index) => ({
+                id: county.id || index,
+                name: county.name || county.county || county.COUNTY || county.County || county.NAME || `County ${index + 1}`,
+                capital: county.capital || county.Capital || county.headquarters || county.HQ || county.CAPITAL || 'N/A',
+                region: county.region || county.Region || county.province || county.Province || county.REGION || 'N/A',
+                population: county.population || county.Population || county.POP || null,
+                area: county.area || county.Area || county.AREA || county.area_km2 || null,
+                geometry: county.geometry || null,
+                ...county
+            }));
+        }
+
+        // Render the risk categories dropdown
+        function renderRiskCategories() {
+            const select = document.getElementById('riskSelect');
+            const options = state.riskCategories.map(category => `
+                <option value="${category.id}" style="color: ${category.color}">
+                    ${category.id}-${category.name}
+                </option>
+            `).join('');
+            select.innerHTML = '<option value="">Select a risk category</option>' + options;
+        }
+
+        // Select a risk category
+        function selectRiskCategory(categoryId) {
+            state.currentRiskCategory = categoryId ? parseInt(categoryId) : null;
+            
+            // Update dropdown selection
+            const select = document.getElementById('riskSelect');
+            select.value = categoryId;
+            
+            // Update map colors based on risk scores
+            updateMapColors();
+            
+            // Update display
+            updateDisplay();
+        }
+
+        // Update map colors based on risk scores but don't override selected counties
+        function updateMapColors() {
+            if (!state.currentRiskCategory) return;
+
+            document.querySelectorAll('.county-path').forEach(path => {
+                const countyId = parseInt(path.getAttribute('data-county-id'));
+                const county = state.counties.find(c => c.id === countyId);
+                const isSelected = state.selectedCounties.some(c => c.id === countyId);
+
+                if (county && !isSelected) {
+                    const riskScore = county.riskScores[state.currentRiskCategory];
+                    const riskColor = getRiskColor(riskScore);
+                    path.style.fill = riskColor;
+                }
+            });
+        }
+
+        // Get color based on risk score (1-10)
+        function getRiskColor(score) {
+            // Gradient from green (low risk) to red (high risk)
+            const colors = [
+                '#10b981', // 1 - Green
+                '#34d399', // 2
+                '#6ee7b7', // 3
+                '#a7f3d0', // 4
+                '#d1fae5', // 5 - Light Green
+                '#fef3c7', // 6 - Light Yellow
+                '#fde68a', // 7
+                '#fbbf24', // 8 - Orange
+                '#f59e0b', // 9
+                '#ef4444'  // 10 - Red
+            ];
+            
+            return colors[score - 1] || '#e2e8f0';
+        }
+
+        // Get strict bucket color for selected counties: 1-3 green, 4-6 yellow, 7-10 red
+        function getBucketColor(score) {
+            if (score >= 1 && score <= 3) return '#10b981'; // green
+            if (score >= 4 && score <= 6) return '#fbbf24'; // yellow/orange
+            if (score >= 7 && score <= 10) return '#ef4444'; // red
+            return '#3b82f6'; // fallback selected blue
+        }
+
+        // Render the map using GeoJSON data
+        function renderMapFromGeoData() {
+            const svg = document.getElementById('kenyaMap');
+            svg.innerHTML = '';
+
+            if (!state.geoData || !state.geoData.features) {
+                renderSimpleMap();
+                return;
+            }
+
+            // Calculate bounds for proper scaling
+            const bounds = calculateBounds(state.geoData.features);
+            
+            // Reset centroids array
+            state.centroids = [];
+            
+            // Add counties to map using actual geometry
+            state.geoData.features.forEach((feature, index) => {
+                if (feature.geometry && feature.geometry.coordinates) {
+                    const pathData = geometryToPath(feature.geometry, bounds);
+                    
+                    const county = state.counties.find(c => 
+                        c.name === (feature.properties?.name || feature.properties?.county || feature.properties?.COUNTY) ||
+                        c.id === feature.id ||
+                        c.id === index
+                    );
+
+                    if (county && pathData) {
+                        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                        path.setAttribute('d', pathData);
+                        path.setAttribute('class', 'county-path');
+                        path.setAttribute('data-county-id', county.id);
+                        path.setAttribute('aria-label', county.name);
+                        path.addEventListener('click', (e) => {
+                            // immediate visual feedback: toggle selection and set fill on this path
+                            toggleCounty(county.id);
+                            const isSelectedNow = state.selectedCounties.some(c => c.id === county.id);
+                            if (isSelectedNow) {
+                                // use strict bucket color based on risk score when a category is selected
+                                if (state.currentRiskCategory) {
+                                    const riskScore = county.riskScores[state.currentRiskCategory];
+                                    path.style.fill = getBucketColor(riskScore);
+                                } else {
+                                    path.style.fill = '#3b82f6';
+                                }
+                            } else {
+                                // if a risk category is active, apply its color; otherwise default
+                                if (state.currentRiskCategory) {
+                                    const riskScore = county.riskScores[state.currentRiskCategory];
+                                    path.style.fill = getRiskColor(riskScore);
+                                } else {
+                                    path.style.fill = '#e2e8f0';
+                                }
+                            }
+                        });
+                        path.addEventListener('mouseenter', (e) => showTooltip(e, county));
+                        path.addEventListener('mouseleave', hideTooltip);
+                        path.addEventListener('mousemove', moveTooltip);
+                        
+                        svg.appendChild(path);
+
+                        // Store centroids for label placement
+                        const centroid = calculateCentroid(feature.geometry, bounds);
+                        if (centroid) {
+                            centroid.county = county.name;
+                            state.centroids = state.centroids || [];
+                            state.centroids.push(centroid);
+                        }
+                    }
+                }
+            });
+
+            // Filter overlapping labels and add them to the map
+            if (state.centroids && state.centroids.length > 0) {
+                const filteredLabels = filterOverlappingLabels(state.centroids, state.counties);
+                filteredLabels.forEach(centroid => {
+                    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    text.setAttribute('x', centroid.x);
+                    text.setAttribute('y', centroid.y);
+                    text.setAttribute('class', 'county-label');
+                    text.textContent = centroid.county.length > 12 ? centroid.county.substring(0, 10) + '...' : centroid.county;
+                    svg.appendChild(text);
+                });
+            }
+            
+            // Update map colors if a risk category is selected
+            if (state.currentRiskCategory) {
+                updateMapColors();
+            }
+        }
+
+        // Calculate the bounding box of all features
+        function calculateBounds(features) {
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+
+            features.forEach(feature => {
+                if (feature.geometry && feature.geometry.coordinates) {
+                    const coords = getAllCoordinates(feature.geometry);
+                    coords.forEach(([x, y]) => {
+                        minX = Math.min(minX, x);
+                        minY = Math.min(minY, y);
+                        maxX = Math.max(maxX, x);
+                        maxY = Math.max(maxY, y);
+                    });
+                }
+            });
+
+            return { minX, minY, maxX, maxY };
+        }
+
+        // Extract all coordinates from a geometry object
+        function getAllCoordinates(geometry) {
+            let coords = [];
+            
+            if (geometry.type === 'Polygon') {
+                coords = geometry.coordinates[0];
+            } else if (geometry.type === 'MultiPolygon') {
+                geometry.coordinates.forEach(polygon => {
+                    coords = coords.concat(polygon[0]);
+                });
+            } else if (geometry.type === 'Point') {
+                coords = [geometry.coordinates];
+            }
+            
+            return coords;
+        }
+
+        // Convert geometry to SVG path data
+        function geometryToPath(geometry, bounds) {
+            if (!geometry || !geometry.coordinates) return null;
+
+            const width = 800;
+            const height = 600;
+            const padding = 50;
+
+            const scaleX = (width - 2 * padding) / (bounds.maxX - bounds.minX);
+            const scaleY = (height - 2 * padding) / (bounds.maxY - bounds.minY);
+            const scale = Math.min(scaleX, scaleY);
+
+            const offsetX = (width - (bounds.maxX - bounds.minX) * scale) / 2;
+            const offsetY = (height - (bounds.maxY - bounds.minY) * scale) / 2;
+
+            function transformCoord([x, y]) {
+                return [
+                    (x - bounds.minX) * scale + offsetX,
+                    height - ((y - bounds.minY) * scale + offsetY) // Flip Y coordinate
+                ];
+            }
+
+            let pathData = '';
+
+            if (geometry.type === 'Polygon') {
+                pathData = polygonToPath(geometry.coordinates, transformCoord);
+            } else if (geometry.type === 'MultiPolygon') {
+                geometry.coordinates.forEach(polygon => {
+                    pathData += polygonToPath(polygon, transformCoord);
+                });
+            }
+
+            return pathData;
+        }
+
+        // Convert polygon coordinates to SVG path
+        function polygonToPath(coordinates, transform) {
+            let path = '';
+            
+            coordinates.forEach((ring, ringIndex) => {
+                ring.forEach((coord, coordIndex) => {
+                    const [x, y] = transform(coord);
+                    if (coordIndex === 0) {
+                        path += `M${x},${y}`;
+                    } else {
+                        path += `L${x},${y}`;
+                    }
+                });
+                path += 'Z';
+            });
+
+            return path;
+        }
+
+        // Calculate the centroid of a geometry
+        function calculateCentroid(geometry, bounds) {
+            if (!geometry || !geometry.coordinates) return null;
+
+            const coords = getAllCoordinates(geometry);
+            if (coords.length === 0) return null;
+
+            let sumX = 0, sumY = 0;
+            coords.forEach(([x, y]) => {
+                sumX += x;
+                sumY += y;
+            });
+
+            const centerX = sumX / coords.length;
+            const centerY = sumY / coords.length;
+
+            // Transform to SVG coordinates
+            const width = 800, height = 600, padding = 50;
+            const scaleX = (width - 2 * padding) / (bounds.maxX - bounds.minX);
+            const scaleY = (height - 2 * padding) / (bounds.maxY - bounds.minY);
+            const scale = Math.min(scaleX, scaleY);
+            const offsetX = (width - (bounds.maxX - bounds.minX) * scale) / 2;
+            const offsetY = (height - (bounds.maxY - bounds.minY) * scale) / 2;
+
+            return {
+                x: (centerX - bounds.minX) * scale + offsetX,
+                y: height - ((centerY - bounds.minY) * scale + offsetY),
+                original: {x: centerX, y: centerY} // Store original coordinates for distance calculations
+            };
+        }
+
+        // Check if two labels overlap
+        function doLabelsOverlap(rect1, rect2, padding = 10) {
+            return !(rect1.right + padding < rect2.left ||
+                    rect1.left > rect2.right + padding ||
+                    rect1.bottom + padding < rect2.top ||
+                    rect1.top > rect2.bottom + padding);
+        }
+
+        // Get rectangle bounds for a label
+        function getLabelBounds(x, y, text, fontSize = 10) {
+            const width = text.length * (fontSize * 0.6); // Approximate width
+            const height = fontSize * 1.2; // Approximate height
+            return {
+                left: x - width / 2,
+                right: x + width / 2,
+                top: y - height / 2,
+                bottom: y + height / 2
+            };
+        }
+
+        // Filter out overlapping labels
+        function filterOverlappingLabels(centroids, counties) {
+            const placedLabels = [];
+            const filteredLabels = [];
+            
+            // Sort centroids by county population or area if available, otherwise keep original order
+            const sortedCentroids = [...centroids].sort((a, b) => {
+                const countyA = counties.find(c => c.name === a.county);
+                const countyB = counties.find(c => c.name === b.county);
+                if (countyA && countyB) {
+                    if (countyA.population && countyB.population) {
+                        return countyB.population - countyA.population;
+                    }
+                    if (countyA.area && countyB.area) {
+                        return countyB.area - countyA.area;
+                    }
+                }
+                return 0;
+            });
+
+            sortedCentroids.forEach(centroid => {
+                const labelBounds = getLabelBounds(centroid.x, centroid.y, centroid.county);
+                let overlaps = false;
+
+                for (const placed of placedLabels) {
+                    if (doLabelsOverlap(labelBounds, placed)) {
+                        overlaps = true;
+                        break;
+                    }
+                }
+
+                if (!overlaps) {
+                    placedLabels.push(labelBounds);
+                    filteredLabels.push(centroid);
+                }
+            });
+
+            return filteredLabels;
+        }
+
+        // Render a simple map when GeoJSON is not available
+        function renderSimpleMap() {
+            const svg = document.getElementById('kenyaMap');
+            svg.innerHTML = `
+                <rect x="50" y="100" width="700" height="400" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="2" rx="20"/>
+                <text x="400" y="320" text-anchor="middle" class="county-label" style="font-size: 24px;">
+                    Kenya Counties Map
+                </text>
+                <text x="400" y="350" text-anchor="middle" class="county-label" style="font-size: 16px;">
+                    (Geographic data not available - using list view)
+                </text>
+            `;
+        }
+
+        // Render the counties list
+        function renderCountiesList() {
+            const list = document.getElementById('countiesList');
+            list.innerHTML = state.filteredCounties.map(county => {
+                const isSelected = state.selectedCounties.some(c => c.id === county.id);
+                const riskScore = state.currentRiskCategory ? county.riskScores[state.currentRiskCategory] : null;
+                const riskColor = riskScore ? getRiskColor(riskScore) : '#e2e8f0';
+                
+                return `
+                    <div class="county-item ${isSelected ? 'selected' : ''}" 
+                         onclick="toggleCounty(${county.id})"
+                         tabindex="0"
+                         onkeypress="if(event.key === 'Enter') toggleCounty(${county.id})"
+                         style="${isSelected && state.currentRiskCategory ? `border-left-color: ${riskColor};` : ''}">
+                        <div class="county-name">${county.name}</div>
+                        <div class="county-details">
+                            ${county.capital !== 'N/A' ? `Capital: ${county.capital}` : ''}
+                            ${county.region !== 'N/A' ? `<br>Region: ${county.region}` : ''}
+                            ${riskScore ? `<br><span class="risk-score" style="background: ${riskColor};">Risk: ${riskScore}/10</span>` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Update the selection legend
+        function updateSelectionLegend() {
+            const legend = document.getElementById('selectionLegend');
+            
+            if (state.selectedCounties.length === 0) {
+                legend.className = 'selection-legend empty';
+                legend.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">📍</div>
+                        <div class="empty-text">No counties selected</div>
+                        <div class="empty-subtext">Select a risk category and click on counties</div>
+                    </div>
+                `;
+            } else {
+                legend.className = 'selection-legend';
+                const currentCategory = state.riskCategories.find(c => c.id === state.currentRiskCategory);
+                const categoryName = currentCategory ? `${currentCategory.id}-${currentCategory.name}` : 'No Category Selected';
+                
+                legend.innerHTML = `
+                    <div class="legend-header">
+                        <div class="legend-title">
+                            <span class="legend-icon">🗂️</span>
+                            Selected Counties
+                        </div>
+                        <div class="legend-count">${state.selectedCounties.length}</div>
+                    </div>
+                    <div style="margin-bottom: 10px; font-size: 14px; color: #64748b;">
+                        Risk Category: <strong>${categoryName}</strong>
+                    </div>
+                    
+                    <div class="selected-counties-grid">
+                        ${state.selectedCounties.map(county => {
+                            const riskScore = state.currentRiskCategory ? county.riskScores[state.currentRiskCategory] : null;
+                            const riskColor = riskScore ? getRiskColor(riskScore) : '#e2e8f0';
+                            
+                            return `
+                                <div class="selected-county-card">
+                                    <button class="remove-county-btn" onclick="toggleCounty(${county.id})" 
+                                            aria-label="Remove ${county.name}">
+                                        ×
+                                    </button>
+                                    <div class="selected-county-name">${county.name}</div>
+                                    <div class="selected-county-info">
+                                        ${county.capital !== 'N/A' ? `📍 ${county.capital}` : ''}
+                                        ${county.region !== 'N/A' ? `<br>🌍 ${county.region}` : ''}
+                                        ${riskScore ? `<br><span style="background: ${riskColor}; color: white; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: bold;">Risk: ${riskScore}/10</span>` : ''}
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                    
+                    <div class="legend-actions">
+                        <button class="btn btn-secondary" onclick="clearAll()">Clear All</button>
+                    </div>
+                `;
+            }
+        }
+
+    // Update all display elements
+    function updateDisplay() {
+            // Update statistics
+            document.getElementById('selectedCount').textContent = state.selectedCounties.length;
+            
+            // Calculate risk statistics
+            if (state.currentRiskCategory && state.selectedCounties.length > 0) {
+                const riskScores = state.selectedCounties.map(county => county.riskScores[state.currentRiskCategory]);
+                const averageRisk = riskScores.reduce((a, b) => a + b, 0) / riskScores.length;
+                const highestRisk = Math.max(...riskScores);
+                const lowestRisk = Math.min(...riskScores);
+                
+                document.getElementById('averageRisk').textContent = averageRisk.toFixed(1);
+                document.getElementById('highestRisk').textContent = highestRisk;
+                document.getElementById('lowestRisk').textContent = lowestRisk;
+            } else {
+                document.getElementById('averageRisk').textContent = '0.0';
+                document.getElementById('highestRisk').textContent = '0';
+                document.getElementById('lowestRisk').textContent = '0';
+            }
+
+            // Update map colors: selection overrides risk coloring
+            document.querySelectorAll('.county-path').forEach(path => {
+                const countyId = parseInt(path.getAttribute('data-county-id'));
+                const isSelected = state.selectedCounties.some(c => c.id === countyId);
+                path.classList.toggle('selected', isSelected);
+
+                if (isSelected) {
+                    // selected counties use strict bucket color based on their risk score when a category is active
+                    if (state.currentRiskCategory) {
+                        const countyObj = state.counties.find(c => c.id === countyId);
+                        if (countyObj) {
+                            const riskScore = countyObj.riskScores[state.currentRiskCategory];
+                            path.style.fill = getBucketColor(riskScore);
+                        } else {
+                            path.style.fill = '#3b82f6';
+                        }
+                    } else {
+                        path.style.fill = '#3b82f6';
+                    }
+                } else if (state.currentRiskCategory) {
+                    const county = state.counties.find(c => c.id === countyId);
+                    if (county) {
+                        const riskScore = county.riskScores[state.currentRiskCategory];
+                        const riskColor = getRiskColor(riskScore);
+                        path.style.fill = riskColor;
+                    }
+                } else {
+                    path.style.fill = '#e2e8f0';
+                }
+            });
+
+            // Update selection legend
+            updateSelectionLegend();
+
+            // Update counties list
+            renderCountiesList();
+        }
+
+        // Toggle county selection (no risk category required)
+        function toggleCounty(countyId) {
+            const county = state.counties.find(c => c.id === countyId);
+            if (!county) return;
+
+            const isSelected = state.selectedCounties.some(c => c.id === countyId);
+            if (isSelected) {
+                state.selectedCounties = state.selectedCounties.filter(c => c.id !== countyId);
+            } else {
+                state.selectedCounties.push(county);
+            }
+
+            // update the SVG path fill for immediate feedback if present
+            const path = document.querySelector(`.county-path[data-county-id='${countyId}']`);
+            if (path) {
+                const nowSelected = state.selectedCounties.some(c => c.id === countyId);
+                if (nowSelected) {
+                    if (state.currentRiskCategory) {
+                        const riskScore = county.riskScores[state.currentRiskCategory];
+                        path.style.fill = getBucketColor(riskScore);
+                    } else {
+                        path.style.fill = '#3b82f6';
+                    }
+                } else if (state.currentRiskCategory) {
+                    const riskScore = county.riskScores[state.currentRiskCategory];
+                    path.style.fill = getRiskColor(riskScore);
+                } else {
+                    path.style.fill = '#e2e8f0';
+                }
+            }
+
+            updateDisplay();
+        }
+
+        // Select all counties
+        function selectAll() {
+            state.selectedCounties = [...state.filteredCounties];
+            updateDisplay();
+        }
+
+        // Clear all selections
+        function clearAll() {
+            state.selectedCounties = [];
+            updateDisplay();
+        }
+
+        // Select 5 random counties
+        function selectRandom() {
+            const shuffled = [...state.counties].sort(() => 0.5 - Math.random());
+            state.selectedCounties = shuffled.slice(0, 5);
+            updateDisplay();
+        }
+
+        // Filter counties based on search term
+        function filterCounties(searchTerm) {
+            state.searchTerm = searchTerm;
+            const term = searchTerm.toLowerCase();
+            state.filteredCounties = state.counties.filter(county => 
+                county.name.toLowerCase().includes(term) ||
+                county.capital.toLowerCase().includes(term) ||
+                county.region.toLowerCase().includes(term)
+            );
+            renderCountiesList();
+        }
+
+        // Show tooltip with county information
+        function showTooltip(event, county) {
+            const tooltip = document.getElementById('tooltip');
+            const riskInfo = state.currentRiskCategory ? 
+                `<br>Risk Score: ${county.riskScores[state.currentRiskCategory]}/10` : 
+                '<br>Select a risk category to view scores';
+                
+            tooltip.innerHTML = `
+                <strong>${county.name}</strong><br>
+                ${county.capital !== 'N/A' ? `Capital: ${county.capital}<br>` : ''}
+                ${county.region !== 'N/A' ? `Region: ${county.region}` : ''}
+                ${riskInfo}
+            `;
+            tooltip.style.display = 'block';
+            moveTooltip(event);
+        }
+
+        // Hide the tooltip
+        function hideTooltip() {
+            document.getElementById('tooltip').style.display = 'none';
+        }
+
+        // Move the tooltip with the mouse
+        function moveTooltip(event) {
+            const tooltip = document.getElementById('tooltip');
+            tooltip.style.left = (event.pageX + 10) + 'px';
+            tooltip.style.top = (event.pageY - 10) + 'px';
+        }
+
+        // Set up event listeners
+        function setupEventListeners() {
+            const searchInput = document.getElementById('searchInput');
+            if (searchInput) {
+                searchInput.addEventListener('input', (e) => {
+                    filterCounties(e.target.value);
+                });
+            }
+        }
+
+        // Initialize the application when the DOM is loaded
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
+
